@@ -33,7 +33,7 @@ _type_page    = [0]
 _type_done    = [False]
 _type_pause   = [0]
 _full_text    = [""]
-_page_texts   = [[], []]
+_page_texts   = [[]]
 _type_header  = ["", ""]    # [role, company] — stripped from intro before typewriter
 
 # ── game state ────────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ SCENARIOS = [
     {   # 1 — LLM Observability (Intercom / Fin AI)
         "image": "s1_llm",
         "intro": [
-            {"text": "LEAD ENGINEER\nCUSTOMER SERVICE PLATFORM\n\nYour team just wired 12 different LLMs into your AI chatbot. It looked great in staging.\n\nNow it is 3am and you have had your fourth outage this week."},
+            {"text": "LEAD ENGINEER\nCUSTOMER SERVICE PLATFORM\n\nYour team just wired 12 different LLMs into your AI chatbot. It looked great in staging. Now it is 3am and you have had your fourth outage this week."},
             {"text": "The system is slow and unstable. SLO burn is accelerating. Your on-call rotation is already fried.\n\nYou need to find the root cause fast.\n\nHOW DO YOU INVESTIGATE?"},
         ],
         "choice_a": "HONEYCOMB\nTrace every LLM request",
@@ -70,7 +70,7 @@ SCENARIOS = [
     {   # 2 — Distributed Tracing (Nubank)
         "image": "s2_microservices",
         "intro": [
-            {"text": "CTO\nFINTECH COMPANY\n\nYou just completed a 2-year migration. Your on-prem monolith is gone. You now run 350 cloud microservices.\n\nIt is beautiful. It is also completely opaque."},
+            {"text": "CTO\nFINTECH COMPANY\n\nYou just completed a 2-year migration. Your on-prem monolith is gone. You now run 350 cloud microservices. It is beautiful. It is also completely opaque."},
             {"text": "Customer transactions are taking a mysterious path through your new architecture. Support tickets are climbing.\n\nYou need to understand the full customer journey.\n\nWHAT IS YOUR STRATEGY?"},
         ],
         "choice_a": "HONEYCOMB\nFollow any user, 350 svcs",
@@ -81,7 +81,7 @@ SCENARIOS = [
     {   # 3 — Frontend Observability (Fender)
         "image": "s3_ecommerce",
         "intro": [
-            {"text": "DIRECTOR OF PLATFORM ENGINEERING\nMUSIC INSTRUMENT BRAND\n\nYour e-commerce site sells guitars. Your learning app teaches people to play them.\n\nBoth are slow for some users. You just do not know which users or why."},
+            {"text": "DIRECTOR OF PLATFORM ENGINEERING\nMUSIC INSTRUMENT BRAND\n\nYour e-commerce site sells guitars. Your learning app teaches people to play them. Both are slow for some users. You just do not know which users or why."},
             {"text": "Conversion rates are dropping. Someone mentions Core Web Vitals. Your existing RUM tool shows a single average page load time.\n\nAverage is a lie. You need the outliers.\n\nWHAT DO YOU DO?"},
         ],
         "choice_a": "HONEYCOMB\nFind the 8% with bad loads",
@@ -92,7 +92,7 @@ SCENARIOS = [
     {   # 4 — Tool Consolidation (Duolingo)
         "image": "s4_spaghetti",
         "intro": [
-            {"text": "STAFF SITE RELIABILITY ENGINEER\nLANGUAGE LEARNING PLATFORM\n\nYou run a 99.99 percent reliability initiative. Your service graph looks like a plate of spaghetti.\n\nYou have a log tool, an APM, a metrics system, a tracing tool, and a SIEM."},
+            {"text": "STAFF SITE RELIABILITY ENGINEER\nLANGUAGE LEARNING PLATFORM\n\nYou run a 99.99 percent reliability initiative. Your service graph looks like a plate of spaghetti. You have a log tool, an APM, a metrics system, a tracing tool, and a SIEM."},
             {"text": "When incidents happen engineers spend hours pivoting between 5 platforms trying to stitch together a narrative.\n\nLicensing costs are ballooning. Morale is suffering.\n\nHOW DO YOU FIX THIS?"},
         ],
         "choice_a": "HONEYCOMB\nUnify logs, traces, metrics",
@@ -103,7 +103,7 @@ SCENARIOS = [
     {   # 5 — High-Cardinality Tracing (Moov)
         "image": "s5_payments",
         "intro": [
-            {"text": "CTO\nPAYMENTS PLATFORM\n\nYour platform moves money through your app, 3 payment processors, a card issuer, and a bank.\n\nA transaction just failed. A client is on the phone. You have no idea where the money stopped."},
+            {"text": "CTO\nPAYMENTS PLATFORM\n\nYour platform moves money through your app, 3 payment processors, a card issuer, and a bank. A transaction just failed. A client is on the phone. You have no idea where the money stopped."},
             {"text": "Your platform processes thousands of transactions a minute. Each touches 6 external providers. Risk and product teams also need visibility.\n\nYou need ONE tool to trace a single dollar start to finish.\n\nWHAT DO YOU CHOOSE?"},
         ],
         "choice_a": "HONEYCOMB\nTrace one dollar, 6 hops",
@@ -170,15 +170,15 @@ def draw_text_wrapped(text, x, y, w, h, col):
 def prompt_blink(msg, y):
     if blink():
         screen.pen = color.rgb(249, 110, 16)
-        screen.rectangle(88, 112, 144, 18)
+        screen.rectangle(88, 125, 144, 18)
         screen.pen = color.rgb(0, 0, 0)
-        screen.rectangle(89, 113, 142, 16)
+        screen.rectangle(89, 126, 142, 16)
         screen.pen = color.rgb(20, 20, 30)
-        screen.rectangle(90, 114, 140, 14)
+        screen.rectangle(90, 127, 140, 14)
         screen.font = small_font
         screen.pen = color.rgb(255, 176, 0)
         tw, _ = screen.measure_text("PRESS ANY BUTTON")
-        screen.text("PRESS ANY BUTTON", 160 - tw // 2, 117)
+        screen.text("PRESS ANY BUTTON", 160 - tw // 2, 130)
 
 def center_text_large(text, y, col=(255, 255, 85)):
     screen.font = large_font
@@ -227,52 +227,60 @@ def start_typewriter(text):
         if line:
             lines.append(line)
 
-    # Page capacity: 3 lines with header, 5 without
-    max_p0 = 3 if _type_header[0] else 5
-
-    # ── Pack lines into pages ─────────────────────────────────────────────────
-    # Lines flow continuously; a new page only starts when the current buffer
-    # is full. The CTA (ALL CAPS, ends with ?) is always flushed to its own
-    # final page unconditionally, regardless of remaining capacity.
+    # Pixel-based pagination
+    # Box inner top: 151, inner bottom: 236 (height 85)
+    # Text y_start: 177 with header, 155 without
+    # Line height: 13px, blank line: 6px
+    # CTA (ALL CAPS, ends with ?) always gets its own page
     SENTENCE_END = ('.', '!', '?', '"', "'")
-    pages   = []
-    buf     = []
-    cap     = max_p0
+    BOX_BOTTOM = 234
+    LH = 13
+    BLANK_H = 6
+
+    pages = []
+    buf = []
+    y_start = 177 if _type_header[0] else 155
+    y_cursor = y_start
+
+    def flush():
+        # Trim trailing blanks from buf before saving
+        b = list(buf)
+        while b and b[-1] == "":
+            b.pop()
+        if b:
+            pages.append(b)
 
     for ln in lines:
-        # Detect CTA: non-empty, ALL CAPS (ignoring spaces/punctuation), ends with ?
+        # Detect CTA: non-empty, ALL CAPS, ends with ?
         is_cta = ln and ln.rstrip().endswith("?") and ln == ln.upper()
 
         if is_cta:
-            # Flush current buffer as its own page (even if partially filled)
-            if buf:
-                pages.append(buf)
-            # CTA gets its own page
+            flush()
+            buf.clear()
             pages.append([ln])
-            buf = []
+            y_cursor = y_start
         else:
-            if len(buf) >= cap:
-                pages.append(buf)
-                buf = []
+            h = BLANK_H if ln == "" else LH
+            if buf and y_cursor + h > BOX_BOTTOM:
+                flush()
+                buf.clear()
+                y_start = 155  # subsequent pages never have header
+                y_cursor = y_start
             buf.append(ln)
+            y_cursor += h
 
-    # Flush any remaining lines
-    if buf:
-        pages.append(buf)
+    flush()
 
-    # Store into the two-slot _page_texts structure.
-    # Pages beyond index 1 are appended onto page 1 for now (edge case safety).
-    _page_texts[0] = pages[0] if len(pages) > 0 else []
-    if len(pages) > 1:
-        combined = []
-        for pg in pages[1:]:
-            combined.extend(pg)
-        _page_texts[1] = combined
-    else:
-        _page_texts[1] = []
+    if not pages:
+        pages.append([])
 
-    # Ellipsis: only when the page-0 break is mid-sentence
-    if _page_texts[1]:
+    # Store all pages
+    _page_texts.clear()
+    for pg in pages:
+        _page_texts.append(pg)
+
+    # Ellipsis: only when page-0 break is mid-sentence
+    if len(_page_texts) > 1 and _page_texts[1]:
         last_p0 = ""
         for i in range(len(_page_texts[0]) - 1, -1, -1):
             if _page_texts[0][i]:
@@ -307,11 +315,11 @@ def start_typewriter(text):
 
 def _draw_type_box():
     screen.pen = color.rgb(249, 110, 16)
-    screen.rectangle(8, 148, 304, 78)
+    screen.rectangle(8, 148, 304, 91)
     screen.pen = color.rgb(0, 0, 0)
-    screen.rectangle(10, 150, 300, 74)
+    screen.rectangle(10, 150, 300, 87)
     screen.pen = color.rgb(8, 12, 20)
-    screen.rectangle(11, 151, 298, 72)
+    screen.rectangle(11, 151, 298, 85)
     if _type_header[0]:
         screen.font = small_font
         screen.pen = color.rgb(255, 176, 0)
@@ -322,7 +330,7 @@ def _draw_type_box():
 def _render_type_lines(page_lines, char_limit):
     screen.font = rom_font.yesterday
     screen.pen = color.rgb(220, 240, 255)
-    y_pos = 177 if _type_header[0] else 155
+    y_pos = 176 if _type_header[0] else 154
     chars_left = char_limit
     for ln in page_lines:
         if ln == "":
@@ -382,8 +390,9 @@ def update():
         else:
             _render_type_lines(current_page, 999999)
             if time.ticks_diff(now, _type_pause[0]) >= 2500:
-                if _type_page[0] == 0 and _page_texts[1]:
-                    _type_page[0]  = 1
+                next_page = _type_page[0] + 1
+                if next_page < len(_page_texts):
+                    _type_page[0]  = next_page
                     _type_chars[0] = 0
                     _type_ticks[0] = now
                     _type_done[0]  = False
@@ -435,10 +444,10 @@ def update():
         # Scenario counter and hint
         screen.font = small_font
         screen.pen = color.rgb(100, 100, 100)
-        screen.text(f"{scenario_idx + 1}/5", 2, 220)
+        screen.text(f"{scenario_idx + 1}/5", 6, 224)
         screen.pen = color.rgb(80, 80, 80)
-        tw, _ = screen.measure_text("UP/DN MOVE  B SELECT")
-        screen.text("UP/DN MOVE  B SELECT", 160 - tw // 2, 228)
+        tw, _ = screen.measure_text("A: HONEYCOMB  C: RIVAL")
+        screen.text("A: HONEYCOMB  C: RIVAL", 160 - tw // 2, 224)
 
         # Input — UP/DOWN to move cursor, B to confirm
         up_btn = getattr(io, "BUTTON_UP",   None)
@@ -484,10 +493,10 @@ def update():
                 _type_done[0] = True
         else:
             _render_type_lines(current_page, 999999)
-            if _type_page[0] == 0 and _page_texts[1]:
-                # Auto-advance to page 2 after pause — no button needed
+            next_page = _type_page[0] + 1
+            if next_page < len(_page_texts):
                 if time.ticks_diff(now, _type_pause[0]) >= 2500:
-                    _type_page[0] = 1
+                    _type_page[0] = next_page
                     _type_chars[0] = 0
                     _type_ticks[0] = now
                     _type_done[0] = False
@@ -520,10 +529,10 @@ def update():
                 _type_done[0] = True
         else:
             _render_type_lines(current_page, 999999)
-            if _type_page[0] == 0 and _page_texts[1]:
-                # Auto-advance to page 2 after pause — no button needed
+            next_page = _type_page[0] + 1
+            if next_page < len(_page_texts):
                 if time.ticks_diff(now, _type_pause[0]) >= 2500:
-                    _type_page[0] = 1
+                    _type_page[0] = next_page
                     _type_chars[0] = 0
                     _type_ticks[0] = now
                     _type_done[0] = False
