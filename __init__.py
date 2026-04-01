@@ -11,7 +11,7 @@ from badgeware import run
 mode(HIRES)
 
 # ── fonts ─────────────────────────────────────────────────────────────────────
-large_font = rom_font.ziplock
+large_font = rom_font.yesterday
 small_font  = rom_font.nope
 
 # ── preload images ────────────────────────────────────────────────────────────
@@ -24,7 +24,14 @@ IMG_S3    = image.load("assets/s3_ecommerce.png")
 IMG_S4    = image.load("assets/s4_spaghetti.png")
 IMG_S5    = image.load("assets/s5_payments.png")
 SCENE_IMGS = [None, IMG_S1, IMG_S2, IMG_S3, IMG_S4, IMG_S5]
-hex_img   = image.load("assets/hex_transition.png")
+IMG_PORT = [
+    image.load("assets/portrait_christine.png"),
+    image.load("assets/portrait_emily.png"),
+    image.load("assets/portrait_graham.png"),
+    image.load("assets/portrait_julie.png"),
+    image.load("assets/portrait_matt.png"),
+]
+IMG_CHARITY = image.load("assets/portrait_charity.png")
 
 # ── typewriter state ──────────────────────────────────────────────────────────
 _type_chars   = [0]
@@ -35,6 +42,10 @@ _type_pause   = [0]
 _full_text    = [""]
 _page_texts   = [[]]
 _type_header  = ["", ""]    # [role, company] — stripped from intro before typewriter
+_portrait_mode = [False]
+_narrator = ["", ""]    # [name, title] for portrait outcome screens
+_page_clearing = [False]
+_clear_start   = [0]
 
 # ── game state ────────────────────────────────────────────────────────────────
 class GS:
@@ -50,7 +61,6 @@ state             = GS.TITLE
 score             = 0
 scenario_idx      = 0
 intro_idx         = 0
-transition_start  = 0
 scored_this_round = False
 _choice_sel       = [0]
 
@@ -62,6 +72,7 @@ SCENARIOS = [
             {"text": "LEAD ENGINEER\nCUSTOMER SERVICE PLATFORM\n\nYour team just wired 12 different LLMs into your AI chatbot. It looked great in staging. Now it is 3am and you have had your fourth outage this week."},
             {"text": "The system is slow and unstable. SLO burn is accelerating. Your on-call rotation is already fried.\n\nYou need to find the root cause fast.\n\nHOW DO YOU INVESTIGATE?"},
         ],
+        "narrator": ["CHRISTINE YEN", "CEO & CO-FOUNDER"],
         "choice_a": "HONEYCOMB\nTrace every LLM request",
         "choice_b": "SPLUNK\nGrep 40k lines of JSON",
         "win_text":  "NICE WORK.\n\nWith Honeycomb LLM observability you traced every request across all 12 models in minutes.\n\nYou found a nightly cron job quietly starving threads at peak hours. Fixed before customers noticed. SLO: RECOVERED.",
@@ -73,6 +84,7 @@ SCENARIOS = [
             {"text": "CTO\nFINTECH COMPANY\n\nYou just completed a 2-year migration. Your on-prem monolith is gone. You now run 350 cloud microservices. It is beautiful. It is also completely opaque."},
             {"text": "Customer transactions are taking a mysterious path through your new architecture. Support tickets are climbing.\n\nYou need to understand the full customer journey.\n\nWHAT IS YOUR STRATEGY?"},
         ],
+        "narrator": ["EMILY NAKASHIMA", "SVP, ENGINEERING"],
         "choice_a": "HONEYCOMB\nFollow any user, 350 svcs",
         "choice_b": "NEW RELIC\n350 green dashboards",
         "win_text":  "EXCELLENT.\n\nWith Honeycomb high-cardinality spans you tagged every event with User ID and Trace ID.\n\nYou followed any customer across all 350 services in a single query. Root cause found in 4 minutes. RCA done.",
@@ -84,6 +96,7 @@ SCENARIOS = [
             {"text": "DIRECTOR OF PLATFORM ENGINEERING\nMUSIC INSTRUMENT BRAND\n\nYour e-commerce site sells guitars. Your learning app teaches people to play them. Both are slow for some users. You just do not know which users or why."},
             {"text": "Conversion rates are dropping. Someone mentions Core Web Vitals. Your existing RUM tool shows a single average page load time.\n\nAverage is a lie. You need the outliers.\n\nWHAT DO YOU DO?"},
         ],
+        "narrator": ["GRAHAM SIENER", "SVP, PRODUCT"],
         "choice_a": "HONEYCOMB\nFind the 8% with bad loads",
         "choice_b": "KEEP THE RUM TOOL\nAvg load: 2.1s. Looks fine.",
         "win_text":  "GOOD CALL.\n\nWith Honeycomb frontend observability you tagged traces with User ID and browser context.\n\nYou found a specific Chrome version causing 14-second loads for 8% of users hidden inside your averages. Fixed. Conversions up. Guitars sold.",
@@ -95,6 +108,7 @@ SCENARIOS = [
             {"text": "STAFF SITE RELIABILITY ENGINEER\nLANGUAGE LEARNING PLATFORM\n\nYou run a 99.99 percent reliability initiative. Your service graph looks like a plate of spaghetti. You have a log tool, an APM, a metrics system, a tracing tool, and a SIEM."},
             {"text": "When incidents happen engineers spend hours pivoting between 5 platforms trying to stitch together a narrative.\n\nLicensing costs are ballooning. Morale is suffering.\n\nHOW DO YOU FIX THIS?"},
         ],
+        "narrator": ["JULIE NEUMANN", "CMO"],
         "choice_a": "HONEYCOMB\nUnify logs, traces, metrics",
         "choice_b": "ADD A SIXTH TOOL\nCorrelate the other five",
         "win_text":  "GENIUS.\n\nYou sunsetted 3 tools and moved everything into Honeycomb.\n\nLogs, traces, and metrics unified. Engineers stop pivoting between platforms. Tooling costs down 16 percent. Your team sleeps again.",
@@ -106,10 +120,11 @@ SCENARIOS = [
             {"text": "CTO\nPAYMENTS PLATFORM\n\nYour platform moves money through your app, 3 payment processors, a card issuer, and a bank. A transaction just failed. A client is on the phone. You have no idea where the money stopped."},
             {"text": "Your platform processes thousands of transactions a minute. Each touches 6 external providers. Risk and product teams also need visibility.\n\nYou need ONE tool to trace a single dollar start to finish.\n\nWHAT DO YOU CHOOSE?"},
         ],
+        "narrator": ["MATT NELSON", "CRO"],
         "choice_a": "HONEYCOMB\nTrace one dollar, 6 hops",
         "choice_b": "GRAFANA\nAggregate metrics dashboard",
         "win_text":  "PERFECT.\n\nWith Honeycomb you trace any individual transaction through all 6 hops in seconds.\n\nEngineering, product, and risk teams all query the same data. Failed transaction found in 90 seconds. Client satisfied. You slept fine.",
-        "lose_text": "INTERESTING CHOICE.\n\nYour Grafana dashboard shows transactions per second: normal. Error rate: 0.02 percent.\n\nThat 0.02 percent is your client's wire transfer frozen between providers 3 and 4.\n\nYou will be on this call for four hours. Dashboard stays green the whole time.",
+        "lose_text": "INTERESTING CHOICE.\n\nYour Grafana dashboard: transactions normal, error rate 0.02 percent.\n\nThat 0.02 percent is your client's wire transfer frozen between providers 3 and 4. You will be on this call for four hours. Dashboard stays green.",
     },
 ]
 
@@ -169,16 +184,17 @@ def draw_text_wrapped(text, x, y, w, h, col):
 
 def prompt_blink(msg, y):
     if blink():
+        py = 150 if _portrait_mode[0] else 125
         screen.pen = color.rgb(249, 110, 16)
-        screen.rectangle(88, 125, 144, 18)
+        screen.rectangle(88, py, 144, 22)
         screen.pen = color.rgb(0, 0, 0)
-        screen.rectangle(89, 126, 142, 16)
+        screen.rectangle(89, py + 1, 142, 20)
         screen.pen = color.rgb(20, 20, 30)
-        screen.rectangle(90, 127, 140, 14)
+        screen.rectangle(90, py + 2, 140, 18)
         screen.font = small_font
         screen.pen = color.rgb(255, 176, 0)
         tw, _ = screen.measure_text("PRESS ANY BUTTON")
-        screen.text("PRESS ANY BUTTON", 160 - tw // 2, 130)
+        screen.text("PRESS ANY BUTTON", 160 - tw // 2, py + 3)
 
 def center_text_large(text, y, col=(255, 255, 85)):
     screen.font = large_font
@@ -202,9 +218,24 @@ def start_typewriter(text):
 
     # Extract header: first two non-empty lines followed by a blank line
     if len(lines_raw) >= 3 and lines_raw[0] and lines_raw[1] and lines_raw[2] == "":
-        _type_header[0] = lines_raw[0]
-        _type_header[1] = lines_raw[1]
-        text = "\n".join(lines_raw[3:]).strip()
+        role = lines_raw[0]
+        company = lines_raw[1]
+        body = "\n".join(lines_raw[3:]).strip()
+        if _portrait_mode[0]:
+            # Portrait mode: header is already set by start_portrait_typewriter, skip
+            text = body
+        else:
+            # Scenario intro: construct leading sentence with smart casing
+            _lc_words = {"of", "a", "an", "the", "and", "or", "but", "in", "on", "at", "to", "for", "nor", "by"}
+            def smart_case(w):
+                if w.lower() in _lc_words:
+                    return w.lower()
+                if w.isupper() and len(w) <= 3:
+                    return w
+                return w[0].upper() + w[1:].lower() if w else w
+            role_fmt = " ".join(smart_case(w) for w in role.split())
+            company_fmt = " ".join(smart_case(w) for w in company.split())
+            text = "You are a " + role_fmt + " at " + company_fmt + ". " + body
 
     # Word-wrap using pixel measurement
     MAX_PX = 286
@@ -233,13 +264,14 @@ def start_typewriter(text):
     # Line height: 13px, blank line: 6px
     # CTA (ALL CAPS, ends with ?) always gets its own page
     SENTENCE_END = ('.', '!', '?', '"', "'")
-    BOX_BOTTOM = 234
+    BOX_BOTTOM = 238
+    y_start_base = (170 + 26) if _portrait_mode[0] else 174
     LH = 13
     BLANK_H = 6
 
     pages = []
     buf = []
-    y_start = 177 if _type_header[0] else 155
+    y_start = y_start_base
     y_cursor = y_start
 
     def flush():
@@ -264,7 +296,7 @@ def start_typewriter(text):
             if buf and y_cursor + h > BOX_BOTTOM:
                 flush()
                 buf.clear()
-                y_start = 155  # subsequent pages never have header
+                y_start = (170 + 8) if _portrait_mode[0] else 174
                 y_cursor = y_start
             buf.append(ln)
             y_cursor += h
@@ -314,29 +346,46 @@ def start_typewriter(text):
     _type_pause[0] = 0
 
 def _draw_type_box():
+    by = 170
+    bh = 69
     screen.pen = color.rgb(249, 110, 16)
-    screen.rectangle(8, 148, 304, 91)
+    screen.rectangle(8, by, 304, bh)
     screen.pen = color.rgb(0, 0, 0)
-    screen.rectangle(10, 150, 300, 87)
+    screen.rectangle(10, by + 2, 300, bh - 4)
     screen.pen = color.rgb(8, 12, 20)
-    screen.rectangle(11, 151, 298, 85)
-    if _type_header[0]:
+    screen.rectangle(11, by + 3, 298, bh - 6)
+    if _narrator[0]:
         screen.font = small_font
         screen.pen = color.rgb(255, 176, 0)
-        screen.text(_type_header[0], 14, 154)
+        screen.text(_narrator[0], 14, by + 6)
         screen.pen = color.rgb(2, 152, 236)
-        screen.text(_type_header[1], 14, 163)
+        screen.text(_narrator[1], 14, by + 15)
+
+def start_portrait_typewriter(text, name, title):
+    _portrait_mode[0] = True
+    _narrator[0] = name
+    _narrator[1] = title
+    start_typewriter(text)
 
 def _render_type_lines(page_lines, char_limit):
     screen.font = rom_font.yesterday
     screen.pen = color.rgb(220, 240, 255)
-    y_pos = 176 if _type_header[0] else 154
+    if _portrait_mode[0]:
+        by = 170
+        y_pos = by + 24 if (_narrator[0]) else by + 8
+        box_bottom = 233
+    else:
+        by = 170
+        y_pos = 174
+        box_bottom = 238
     chars_left = char_limit
     for ln in page_lines:
         if ln == "":
             y_pos += 6
             continue
         if chars_left <= 0:
+            break
+        if y_pos + 13 > box_bottom:
             break
         screen.text(ln[:chars_left], 14, y_pos)
         chars_left -= len(ln)
@@ -346,7 +395,7 @@ def _render_type_lines(page_lines, char_limit):
 
 def update():
     global state, score, scenario_idx, intro_idx
-    global transition_start, scored_this_round
+    global scored_this_round
 
     # ── TITLE ─────────────────────────────────────────────────────────────────
     if state == GS.TITLE:
@@ -374,12 +423,20 @@ def update():
         screen.pen = color.rgb(37, 48, 62)
         screen.rectangle(0, 214, 320, 26)
 
-        _draw_type_box()
         now = time.ticks_ms()
+        if not _page_clearing[0]:
+            _draw_type_box()
         current_page = _page_texts[_type_page[0]]
 
+        b_btn = getattr(io, "BUTTON_B", None)
+        if b_btn is not None and b_btn in io.pressed and not _type_done[0]:
+            total_chars = sum(len(l) for l in current_page if l)
+            _type_chars[0] = total_chars
+            _type_ticks[0] = now
+            _type_done[0] = True
+            _type_pause[0] = now
         if not _type_done[0]:
-            if time.ticks_diff(now, _type_ticks[0]) > 30:
+            if time.ticks_diff(now, _type_ticks[0]) > 10:
                 _type_chars[0] += 1
                 _type_ticks[0] = now
             _render_type_lines(current_page, _type_chars[0])
@@ -388,17 +445,25 @@ def update():
                 _type_pause[0] = now
                 _type_done[0]  = True
         else:
-            _render_type_lines(current_page, 999999)
-            if time.ticks_diff(now, _type_pause[0]) >= 2500:
-                next_page = _type_page[0] + 1
-                if next_page < len(_page_texts):
-                    _type_page[0]  = next_page
-                    _type_chars[0] = 0
-                    _type_ticks[0] = now
-                    _type_done[0]  = False
-                    _type_header[0] = ""
-                    _type_header[1] = ""
+            if not _page_clearing[0]:
+                _render_type_lines(current_page, 999999)
+            next_page = _type_page[0] + 1
+            if next_page < len(_page_texts):
+                if not _page_clearing[0]:
+                    if time.ticks_diff(now, _type_pause[0]) >= 800:
+                        _page_clearing[0] = True
+                        _clear_start[0] = now
                 else:
+                    if time.ticks_diff(now, _clear_start[0]) >= 1000:
+                        _page_clearing[0] = False
+                        _type_page[0]  = next_page
+                        _type_chars[0] = 0
+                        _type_ticks[0] = now
+                        _type_done[0]  = False
+                        _type_header[0] = ""
+                        _type_header[1] = ""
+            else:
+                if not _page_clearing[0]:
                     intro_idx += 1
                     if intro_idx >= len(sc["intro"]):
                         intro_idx = 0
@@ -416,14 +481,14 @@ def update():
 
         # Menu box — dark background with Cobalt border
         screen.pen = color.rgb(2, 120, 205)
-        screen.rectangle(8, 148, 304, 66)
+        screen.rectangle(8, 170, 304, 68)
         screen.pen = color.rgb(0, 0, 0)
-        screen.rectangle(10, 150, 300, 62)
+        screen.rectangle(10, 172, 300, 64)
         screen.pen = color.rgb(15, 20, 35)
-        screen.rectangle(11, 151, 298, 60)
+        screen.rectangle(11, 173, 298, 62)
 
         options = [sc["choice_a"], sc["choice_b"]]
-        option_y = [157, 182]
+        option_y = [176, 203]
 
         for i, opt in enumerate(options):
             lines = opt.split("\n")[:2]
@@ -441,14 +506,6 @@ def update():
                 for j, line in enumerate(lines):
                     screen.text(line, 26, option_y[i] + j * 11)
 
-        # Scenario counter and hint
-        screen.font = small_font
-        screen.pen = color.rgb(100, 100, 100)
-        screen.text(f"{scenario_idx + 1}/5", 6, 224)
-        screen.pen = color.rgb(80, 80, 80)
-        tw, _ = screen.measure_text("A: HONEYCOMB  C: RIVAL")
-        screen.text("A: HONEYCOMB  C: RIVAL", 160 - tw // 2, 224)
-
         # Input — UP/DOWN to move cursor, B to confirm
         up_btn = getattr(io, "BUTTON_UP",   None)
         dn_btn = getattr(io, "BUTTON_DOWN", None)
@@ -463,11 +520,11 @@ def update():
             if _choice_sel[0] == 0:
                 scored_this_round = False
                 state = GS.WIN
-                start_typewriter(SCENARIOS[scenario_idx]["win_text"])
+                start_portrait_typewriter(SCENARIOS[scenario_idx]["win_text"], SCENARIOS[scenario_idx]["narrator"][0], SCENARIOS[scenario_idx]["narrator"][1])
                 gc.collect()
             else:
                 state = GS.LOSE
-                start_typewriter(SCENARIOS[scenario_idx]["lose_text"])
+                start_portrait_typewriter(SCENARIOS[scenario_idx]["lose_text"], SCENARIOS[scenario_idx]["narrator"][0], SCENARIOS[scenario_idx]["narrator"][1])
                 gc.collect()
             _choice_sel[0] = 0
 
@@ -476,14 +533,24 @@ def update():
         if not scored_this_round:
             score += 1
             scored_this_round = True
-        screen.blit(SCENE_IMGS[scenario_idx + 1], vec2(0, 0))
+        sc = SCENARIOS[scenario_idx]
+        narrator = sc["narrator"]
+        screen.blit(IMG_PORT[scenario_idx], vec2(0, 0))
         screen.pen = color.rgb(37, 48, 62)
-        screen.rectangle(0, 214, 320, 26)
-        _draw_type_box()
+        screen.rectangle(0, 208, 320, 32)
         now = time.ticks_ms()
+        if not _page_clearing[0]:
+            _draw_type_box()
         current_page = _page_texts[_type_page[0]]
+        b_btn = getattr(io, "BUTTON_B", None)
+        if b_btn is not None and b_btn in io.pressed and not _type_done[0]:
+            total_chars = sum(len(l) for l in current_page if l)
+            _type_chars[0] = total_chars
+            _type_ticks[0] = now
+            _type_done[0] = True
+            _type_pause[0] = now
         if not _type_done[0]:
-            if time.ticks_diff(now, _type_ticks[0]) > 30:
+            if time.ticks_diff(now, _type_ticks[0]) > 10:
                 _type_chars[0] += 1
                 _type_ticks[0] = now
             _render_type_lines(current_page, _type_chars[0])
@@ -492,34 +559,72 @@ def update():
                 _type_pause[0] = now
                 _type_done[0] = True
         else:
-            _render_type_lines(current_page, 999999)
+            if not _page_clearing[0]:
+                _render_type_lines(current_page, 999999)
             next_page = _type_page[0] + 1
             if next_page < len(_page_texts):
-                if time.ticks_diff(now, _type_pause[0]) >= 2500:
-                    _type_page[0] = next_page
-                    _type_chars[0] = 0
-                    _type_ticks[0] = now
-                    _type_done[0] = False
-                    _type_header[0] = ""
-                    _type_header[1] = ""
+                if not _page_clearing[0]:
+                    if time.ticks_diff(now, _type_pause[0]) >= 300:
+                        _page_clearing[0] = True
+                        _clear_start[0] = now
+                else:
+                    if time.ticks_diff(now, _clear_start[0]) >= 1000:
+                        _page_clearing[0] = False
+                        _type_page[0] = next_page
+                        _type_chars[0] = 0
+                        _type_ticks[0] = now
+                        _type_done[0] = False
+                        if next_page > 0:
+                            _narrator[0] = ""
+                            _narrator[1] = ""
             else:
-                # All pages done — now show prompt and wait for button
                 prompt_blink("PRESS ANY BUTTON", 117)
                 if any_button():
-                    state = GS.TRANSITION
-                    transition_start = io.ticks
+                    _portrait_mode[0] = False
+                    _narrator[0] = ""
+                    _narrator[1] = ""
+                    _page_clearing[0] = False
+                    scenario_idx += 1
+                    scored_this_round = False
+                    if scenario_idx >= len(SCENARIOS):
+                        state = GS.FINAL
+                        verdict_text = {
+                            5: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nPerfect score. You actually understand your systems. Either you work at Honeycomb or you're lying. Either way, welcome to the future.",
+                            4: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nFour out of five. Solid. One bad call but you caught it fast. That's what observability is for.",
+                            3: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nThree out of five. Not flying blind, just... partially blind. There's a better way and it's at honeycomb.io.",
+                            2: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nTwo out of five. Your on-call rotation hates you and they're right to. Dashboards are not observability.",
+                            1: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nOne out of five. ONE. I am begging you. Please. Call us. honeycomb.io",
+                            0: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nZero. You got zero. I don't know how you're still employed but I respect the chaos. Call Honeycomb. Now. honeycomb.io",
+                        }.get(score, "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nCall Honeycomb. honeycomb.io")
+                        start_portrait_typewriter(verdict_text, "CHARITY MAJORS", "CTO & CO-FOUNDER")
+                    else:
+                        intro_idx = 0
+                        _type_header[0] = ""
+                        _type_header[1] = ""
+                        start_typewriter(SCENARIOS[scenario_idx]["intro"][0]["text"])
+                        state = GS.INTRO
                     gc.collect()
 
     # ── LOSE ──────────────────────────────────────────────────────────────────
     elif state == GS.LOSE:
-        screen.blit(SCENE_IMGS[scenario_idx + 1], vec2(0, 0))
+        sc = SCENARIOS[scenario_idx]
+        narrator = sc["narrator"]
+        screen.blit(IMG_PORT[scenario_idx], vec2(0, 0))
         screen.pen = color.rgb(37, 48, 62)
-        screen.rectangle(0, 214, 320, 26)
-        _draw_type_box()
+        screen.rectangle(0, 208, 320, 32)
         now = time.ticks_ms()
+        if not _page_clearing[0]:
+            _draw_type_box()
         current_page = _page_texts[_type_page[0]]
+        b_btn = getattr(io, "BUTTON_B", None)
+        if b_btn is not None and b_btn in io.pressed and not _type_done[0]:
+            total_chars = sum(len(l) for l in current_page if l)
+            _type_chars[0] = total_chars
+            _type_ticks[0] = now
+            _type_done[0] = True
+            _type_pause[0] = now
         if not _type_done[0]:
-            if time.ticks_diff(now, _type_ticks[0]) > 30:
+            if time.ticks_diff(now, _type_ticks[0]) > 10:
                 _type_chars[0] += 1
                 _type_ticks[0] = now
             _render_type_lines(current_page, _type_chars[0])
@@ -528,79 +633,124 @@ def update():
                 _type_pause[0] = now
                 _type_done[0] = True
         else:
-            _render_type_lines(current_page, 999999)
+            if not _page_clearing[0]:
+                _render_type_lines(current_page, 999999)
             next_page = _type_page[0] + 1
             if next_page < len(_page_texts):
-                if time.ticks_diff(now, _type_pause[0]) >= 2500:
-                    _type_page[0] = next_page
-                    _type_chars[0] = 0
-                    _type_ticks[0] = now
-                    _type_done[0] = False
-                    _type_header[0] = ""
-                    _type_header[1] = ""
+                if not _page_clearing[0]:
+                    if time.ticks_diff(now, _type_pause[0]) >= 300:
+                        _page_clearing[0] = True
+                        _clear_start[0] = now
+                else:
+                    if time.ticks_diff(now, _clear_start[0]) >= 1000:
+                        _page_clearing[0] = False
+                        _type_page[0] = next_page
+                        _type_chars[0] = 0
+                        _type_ticks[0] = now
+                        _type_done[0] = False
+                        if next_page > 0:
+                            _narrator[0] = ""
+                            _narrator[1] = ""
             else:
-                # All pages done — now show prompt and wait for button
                 prompt_blink("PRESS ANY BUTTON", 117)
                 if any_button():
-                    state = GS.TRANSITION
-                    transition_start = io.ticks
+                    _portrait_mode[0] = False
+                    _narrator[0] = ""
+                    _narrator[1] = ""
+                    _page_clearing[0] = False
+                    scenario_idx += 1
+                    scored_this_round = False
+                    if scenario_idx >= len(SCENARIOS):
+                        state = GS.FINAL
+                        verdict_text = {
+                            5: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nPerfect score. You actually understand your systems. Either you work at Honeycomb or you're lying. Either way, welcome to the future.",
+                            4: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nFour out of five. Solid. One bad call but you caught it fast. That's what observability is for.",
+                            3: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nThree out of five. Not flying blind, just... partially blind. There's a better way and it's at honeycomb.io.",
+                            2: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nTwo out of five. Your on-call rotation hates you and they're right to. Dashboards are not observability.",
+                            1: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nOne out of five. ONE. I am begging you. Please. Call us. honeycomb.io",
+                            0: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nZero. You got zero. I don't know how you're still employed but I respect the chaos. Call Honeycomb. Now. honeycomb.io",
+                        }.get(score, "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nCall Honeycomb. honeycomb.io")
+                        start_portrait_typewriter(verdict_text, "CHARITY MAJORS", "CTO & CO-FOUNDER")
+                    else:
+                        intro_idx = 0
+                        _type_header[0] = ""
+                        _type_header[1] = ""
+                        start_typewriter(SCENARIOS[scenario_idx]["intro"][0]["text"])
+                        state = GS.INTRO
                     gc.collect()
-
-    # ── TRANSITION ────────────────────────────────────────────────────────────
-    elif state == GS.TRANSITION:
-        screen.blit(hex_img, vec2(0, 0))
-        if io.ticks - transition_start > 600:
-            scenario_idx += 1
-            scored_this_round = False
-            if scenario_idx >= len(SCENARIOS):
-                state = GS.FINAL
-            else:
-                intro_idx = 0
-                _type_header[0] = ""
-                _type_header[1] = ""
-                start_typewriter(SCENARIOS[scenario_idx]["intro"][0]["text"])
-                state = GS.INTRO
-            gc.collect()
 
     # ── FINAL SCORE ───────────────────────────────────────────────────────────
     elif state == GS.FINAL:
-        screen.blit(IMG_TITLE, vec2(0, 0))
+        screen.blit(IMG_CHARITY, vec2(0, 0))
         screen.pen = color.rgb(37, 48, 62)
-        screen.rectangle(0, 214, 320, 26)
-        draw_logo(160, 38)
+        screen.rectangle(0, 208, 320, 32)
+        if not _page_clearing[0]:
+            _draw_type_box()
 
-        screen.font = large_font
-        screen.pen = color.rgb(255, 176, 0)
-        score_str = f"{score} / 5"
-        tw, _ = screen.measure_text(score_str)
-        screen.text(score_str, 160 - tw // 2, 170)
-
-        FINAL_VERDICTS = {
-            5: "YOU ARE PRODUCTION READY.",
-            4: "STRONG. ONE BAD CALL.",
-            3: "RESPECTABLE.",
-            2: "YOUR ON-CALL HATES YOU.",
-            1: "CALL HONEYCOMB NOW.",
-            0: "CALL HONEYCOMB NOW.",
+        CHARITY_VERDICTS = {
+            5: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nPerfect score. You actually understand your systems. Either you work at Honeycomb or you're lying. Either way, welcome to the future.",
+            4: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nFour out of five. Solid. One bad call but you caught it fast. That's what observability is for.",
+            3: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nThree out of five. Not flying blind, just... partially blind. There's a better way and it's at honeycomb.io.",
+            2: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nTwo out of five. Your on-call rotation hates you and they're right to. Dashboards are not observability.",
+            1: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nOne out of five. ONE. I am begging you. Please. Call us. honeycomb.io",
+            0: "CHARITY MAJORS\nCTO & CO-FOUNDER\n\nZero. You got zero. I don't know how you're still employed but I respect the chaos. Call Honeycomb. Now. honeycomb.io",
         }
-        screen.font = small_font
-        screen.pen = color.rgb(2, 152, 236)
-        verdict = FINAL_VERDICTS.get(score, "CALL HONEYCOMB NOW.")
-        tw, _ = screen.measure_text(verdict)
-        screen.text(verdict, 160 - tw // 2, 190)
 
-        if blink():
-            screen.font = small_font
-            screen.pen = color.rgb(100, 186, 0)
-            tw, _ = screen.measure_text("[ PLAY AGAIN? ]")
-            screen.text("[ PLAY AGAIN? ]", 160 - tw // 2, 220)
+        verdict_text = CHARITY_VERDICTS.get(score, CHARITY_VERDICTS[0])
 
-        if any_button():
-            state        = GS.TITLE
-            score        = 0
-            scenario_idx = 0
-            intro_idx    = 0
-            gc.collect()
+        if not _type_done[0]:
+            now = time.ticks_ms()
+            if time.ticks_diff(now, _type_ticks[0]) > 10:
+                _type_chars[0] += 1
+                _type_ticks[0] = now
+            current_page = _page_texts[_type_page[0]]
+            _render_type_lines(current_page, _type_chars[0])
+            total_chars = sum(len(l) for l in current_page if l)
+            if _type_chars[0] >= total_chars:
+                _type_pause[0] = now
+                _type_done[0] = True
+        else:
+            now = time.ticks_ms()
+            current_page = _page_texts[_type_page[0]]
+            _render_type_lines(current_page, 999999)
+            next_page = _type_page[0] + 1
+            if next_page < len(_page_texts):
+                if not _page_clearing[0]:
+                    if time.ticks_diff(now, _type_pause[0]) >= 300:
+                        _page_clearing[0] = True
+                        _clear_start[0] = now
+                else:
+                    if time.ticks_diff(now, _clear_start[0]) >= 1000:
+                        _page_clearing[0] = False
+                        _type_page[0] = next_page
+                        _type_chars[0] = 0
+                        _type_ticks[0] = now
+                        _type_done[0] = False
+                        if next_page > 0:
+                            _narrator[0] = ""
+                            _narrator[1] = ""
+            else:
+                if blink():
+                    py = 149
+                    screen.pen = color.rgb(249, 110, 16)
+                    screen.rectangle(88, py, 144, 22)
+                    screen.pen = color.rgb(0, 0, 0)
+                    screen.rectangle(89, py + 1, 142, 20)
+                    screen.pen = color.rgb(20, 20, 30)
+                    screen.rectangle(90, py + 2, 140, 18)
+                    screen.font = small_font
+                    screen.pen = color.rgb(100, 186, 0)
+                    tw, _ = screen.measure_text("[ PLAY AGAIN? ]")
+                    screen.text("[ PLAY AGAIN? ]", 160 - tw // 2, py + 3)
+                if any_button():
+                    state        = GS.TITLE
+                    score        = 0
+                    scenario_idx = 0
+                    intro_idx    = 0
+                    _narrator[0] = ""
+                    _narrator[1] = ""
+                    _portrait_mode[0] = False
+                    gc.collect()
 
 
 run(update)
