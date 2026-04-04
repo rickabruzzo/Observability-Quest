@@ -564,7 +564,7 @@ def update():
             next_page = _type_page[0] + 1
             if next_page < len(_page_texts):
                 if not _page_clearing[0]:
-                    if time.ticks_diff(now, _type_pause[0]) >= 300:
+                    if time.ticks_diff(now, _type_pause[0]) >= 800:
                         _page_clearing[0] = True
                         _clear_start[0] = now
                 else:
@@ -638,7 +638,7 @@ def update():
             next_page = _type_page[0] + 1
             if next_page < len(_page_texts):
                 if not _page_clearing[0]:
-                    if time.ticks_diff(now, _type_pause[0]) >= 300:
+                    if time.ticks_diff(now, _type_pause[0]) >= 800:
                         _page_clearing[0] = True
                         _clear_start[0] = now
                 else:
