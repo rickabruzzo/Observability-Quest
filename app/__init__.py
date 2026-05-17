@@ -3,159 +3,174 @@ import os
 import gc
 import time
 
-sys.path.insert(0, "/system/apps/observability_quest")
-os.chdir("/system/apps/observability_quest")
+def _write_top_level_error(label, exc):
+    try:
+        with open("/error.log", "w") as _f:
+            _f.write(f"=== {label} ===\n")
+            _f.write(f"Type: {type(exc).__name__}\n")
+            _f.write(f"Message: {str(exc)}\n")
+            _f.write("\nTraceback:\n")
+            sys.print_exception(exc, _f)
+    except Exception:
+        pass
 
-from badgeware import run
 
-mode(HIRES)
+try:
+    sys.path.insert(0, "/system/apps/observability_quest")
+    os.chdir("/system/apps/observability_quest")
 
-# ── fonts ─────────────────────────────────────────────────────────────────────
-large_font = rom_font.yesterday
-small_font  = rom_font.nope
+    badge.mode(HIRES | VSYNC)
+    screen.antialias = image.X4
 
-# ── preload images ────────────────────────────────────────────────────────────
-IMG_TITLE    = image.load("assets/title_screen.png")
-IMG_LOGO     = image.load("assets/hc_logo_white.png")  # 192×48 full logo
-IMG_LOGOMARK = image.load("assets/hc_logomark.png")  # 48×48 logomark
-IMG_S1    = image.load("assets/s1_llm.png")
-IMG_S2    = image.load("assets/s2_microservices.png")
-IMG_S3    = image.load("assets/s3_ecommerce.png")
-IMG_S4    = image.load("assets/s4_spaghetti.png")
-IMG_S5    = image.load("assets/s5_payments.png")
-SCENE_IMGS = [None, IMG_S1, IMG_S2, IMG_S3, IMG_S4, IMG_S5]
-IMG_PORT = [
-    image.load("assets/portrait_christine.png"),
-    image.load("assets/portrait_emily.png"),
-    image.load("assets/portrait_graham.png"),
-    image.load("assets/portrait_julie.png"),
-    image.load("assets/portrait_matt.png"),
-]
-IMG_CHARITY = image.load("assets/portrait_charity.png")
+    # ── fonts ─────────────────────────────────────────────────────────────────────
+    large_font = pixel_font.load("/system/assets/fonts/yesterday.ppf")
+    small_font  = pixel_font.load("/system/assets/fonts/nope.ppf")
 
-# ── typewriter state ──────────────────────────────────────────────────────────
-_type_chars   = [0]
-_type_ticks   = [0]
-_type_page    = [0]
-_type_done    = [False]
-_type_pause   = [0]
-_full_text    = [""]
-_page_texts   = [[]]
-_type_header  = ["", ""]    # [role, company] — stripped from intro before typewriter
-_portrait_mode = [False]
-_narrator = ["", ""]    # [name, title] for portrait outcome screens
-_page_clearing = [False]
-_clear_start   = [0]
+    # ── preload images ────────────────────────────────────────────────────────────
+    IMG_TITLE    = image.load("assets/title_screen.png")
+    IMG_LOGO     = image.load("assets/hc_logo_white.png")  # 192×48 full logo
+    IMG_LOGOMARK = image.load("assets/hc_logomark.png")  # 48×48 logomark
+    IMG_S1    = image.load("assets/s1_llm.png")
+    IMG_S2    = image.load("assets/s2_microservices.png")
+    IMG_S3    = image.load("assets/s3_ecommerce.png")
+    IMG_S4    = image.load("assets/s4_spaghetti.png")
+    IMG_S5    = image.load("assets/s5_payments.png")
+    SCENE_IMGS = [None, IMG_S1, IMG_S2, IMG_S3, IMG_S4, IMG_S5]
+    IMG_PORT = [
+        image.load("assets/portrait_christine.png"),
+        image.load("assets/portrait_emily.png"),
+        image.load("assets/portrait_graham.png"),
+        image.load("assets/portrait_julie.png"),
+        image.load("assets/portrait_matt.png"),
+    ]
+    IMG_CHARITY = image.load("assets/portrait_charity.png")
 
-# ── game state ────────────────────────────────────────────────────────────────
-class GS:
-    TITLE      = 0
-    INTRO      = 1
-    CHOICE     = 2
-    WIN        = 3
-    LOSE       = 4
-    TRANSITION = 5
-    FINAL      = 6
+    # ── typewriter state ──────────────────────────────────────────────────────────
+    _type_chars   = [0]
+    _type_ticks   = [0]
+    _type_page    = [0]
+    _type_done    = [False]
+    _type_pause   = [0]
+    _full_text    = [""]
+    _page_texts   = [[]]
+    _type_header  = ["", ""]    # [role, company] — stripped from intro before typewriter
+    _portrait_mode = [False]
+    _narrator = ["", ""]    # [name, title] for portrait outcome screens
+    _page_clearing = [False]
+    _clear_start   = [0]
 
-state             = GS.TITLE
-score             = 0
-scenario_idx      = 0
-intro_idx         = 0
-scored_this_round = False
-_choice_sel       = [0]
+    # ── game state ────────────────────────────────────────────────────────────────
+    class GS:
+        TITLE      = 0
+        INTRO      = 1
+        CHOICE     = 2
+        WIN        = 3
+        LOSE       = 4
+        TRANSITION = 5
+        FINAL      = 6
 
-# ── scenario data ─────────────────────────────────────────────────────────────
-SCENARIOS = [
-    {   # 1 — LLM Observability (Intercom / Fin AI)
-        "image": "s1_llm",
-        "intro": [
-            {"text": "LEAD ENGINEER\nCUSTOMER SERVICE PLATFORM\n\nYour team just wired 12 different LLMs into your AI chatbot. It looked great in staging. Now it is 3am and you have had your fourth outage this week."},
-            {"text": "The system is slow and unstable. SLO burn is accelerating. Your on-call rotation is already fried.\n\nYou need to find the root cause fast.\n\nHOW DO YOU INVESTIGATE?"},
-        ],
-        "narrator": ["CHRISTINE YEN", "CEO & CO-FOUNDER"],
-        "choice_a": "HONEYCOMB\nTrace every LLM request",
-        "choice_b": "SPLUNK\nGrep 40k lines of JSON",
-        "win_text":  "NICE WORK.\n\nWith Honeycomb LLM observability you traced every request across all 12 models in minutes.\n\nYou found a nightly cron job quietly starving threads at peak hours. Fixed before customers noticed. SLO: RECOVERED.",
-        "lose_text": "BAD CALL.\n\nYou opened Splunk and started grepping logs at 3am.\n\nTwo hours later you have read 40000 lines of JSON and found nothing. Your customers are tweeting. Your CEO is awake.\n\nCongratulations. The incident is now your personality.",
-    },
-    {   # 2 — Distributed Tracing (Nubank)
-        "image": "s2_microservices",
-        "intro": [
-            {"text": "CTO\nFINTECH COMPANY\n\nYou just completed a 2-year migration. Your on-prem monolith is gone. You now run 350 cloud microservices. It is beautiful. It is also completely opaque."},
-            {"text": "Customer transactions are taking a mysterious path through your new architecture. Support tickets are climbing.\n\nYou need to understand the full customer journey.\n\nWHAT IS YOUR STRATEGY?"},
-        ],
-        "narrator": ["EMILY NAKASHIMA", "SVP, ENGINEERING"],
-        "choice_a": "HONEYCOMB\nFollow any user, 350 svcs",
-        "choice_b": "NEW RELIC\n350 green dashboards",
-        "win_text":  "EXCELLENT.\n\nWith Honeycomb high-cardinality spans you tagged every event with User ID and Trace ID.\n\nYou followed any customer across all 350 services in a single query. Root cause found in 4 minutes. RCA done.",
-        "lose_text": "BOLD CHOICE.\n\nYou now have 350 New Relic dashboards. Each one shows a green checkmark.\n\nMeanwhile customer transactions are silently failing between services. Metrics have no context.\n\nDashboards are fine. Customers are not.",
-    },
-    {   # 3 — Frontend Observability (Fender)
-        "image": "s3_ecommerce",
-        "intro": [
-            {"text": "DIRECTOR OF PLATFORM ENGINEERING\nMUSIC INSTRUMENT BRAND\n\nYour e-commerce site sells guitars. Your learning app teaches people to play them. Both are slow for some users. You just do not know which users or why."},
-            {"text": "Conversion rates are dropping. Someone mentions Core Web Vitals. Your existing RUM tool shows a single average page load time.\n\nAverage is a lie. You need the outliers.\n\nWHAT DO YOU DO?"},
-        ],
-        "narrator": ["GRAHAM SIENER", "SVP, PRODUCT"],
-        "choice_a": "HONEYCOMB\nFind the 8% with bad loads",
-        "choice_b": "KEEP THE RUM TOOL\nAvg load: 2.1s. Looks fine.",
-        "win_text":  "GOOD CALL.\n\nWith Honeycomb frontend observability you tagged traces with User ID and browser context.\n\nYou found a specific Chrome version causing 14-second loads for 8% of users hidden inside your averages. Fixed. Conversions up. Guitars sold.",
-        "lose_text": "MOMENT OF SILENCE.\n\nYour RUM dashboard shows average page load: 2.1 seconds. Looks fine.\n\nSomewhere 8% of your users are watching a spinner and buying from a competitor.\n\nYour aggregate metrics are a beautiful lie and you will never know it.",
-    },
-    {   # 4 — Tool Consolidation (Duolingo)
-        "image": "s4_spaghetti",
-        "intro": [
-            {"text": "STAFF SITE RELIABILITY ENGINEER\nLANGUAGE LEARNING PLATFORM\n\nYou run a 99.99 percent reliability initiative. Your service graph looks like a plate of spaghetti. You have a log tool, an APM, a metrics system, a tracing tool, and a SIEM."},
-            {"text": "When incidents happen engineers spend hours pivoting between 5 platforms trying to stitch together a narrative.\n\nLicensing costs are ballooning. Morale is suffering.\n\nHOW DO YOU FIX THIS?"},
-        ],
-        "narrator": ["JULIE NEUMANN", "CMO"],
-        "choice_a": "HONEYCOMB\nUnify logs, traces, metrics",
-        "choice_b": "ADD A SIXTH TOOL\nCorrelate the other five",
-        "win_text":  "GENIUS.\n\nYou sunsetted 3 tools and moved everything into Honeycomb.\n\nLogs, traces, and metrics unified. Engineers stop pivoting between platforms. Tooling costs down 16 percent. Your team sleeps again.",
-        "lose_text": "A BOLD VISION.\n\nYou bought a sixth tool to correlate the other five.\n\nIt requires its own oncall rotation, has a 40-page setup guide, and costs more than the five tools combined.\n\nThe spaghetti now has a sixth noodle. Bon appetit.",
-    },
-    {   # 5 — High-Cardinality Tracing (Moov)
-        "image": "s5_payments",
-        "intro": [
-            {"text": "CTO\nPAYMENTS PLATFORM\n\nYour platform moves money through your app, 3 payment processors, a card issuer, and a bank. A transaction just failed. A client is on the phone. You have no idea where the money stopped."},
-            {"text": "Your platform processes thousands of transactions a minute. Each touches 6 external providers. Risk and product teams also need visibility.\n\nYou need ONE tool to trace a single dollar start to finish.\n\nWHAT DO YOU CHOOSE?"},
-        ],
-        "narrator": ["MATT NELSON", "CRO"],
-        "choice_a": "HONEYCOMB\nTrace one dollar, 6 hops",
-        "choice_b": "GRAFANA\nAggregate metrics dashboard",
-        "win_text":  "PERFECT.\n\nWith Honeycomb you trace any individual transaction through all 6 hops in seconds.\n\nEngineering, product, and risk teams all query the same data. Failed transaction found in 90 seconds. Client satisfied. You slept fine.",
-        "lose_text": "INTERESTING CHOICE.\n\nYour Grafana dashboard: transactions normal, error rate 0.02 percent.\n\nThat 0.02 percent is your client's wire transfer frozen between providers 3 and 4. You will be on this call for four hours. Dashboard stays green.",
-    },
-]
+    state             = GS.TITLE
+    score             = 0
+    scenario_idx      = 0
+    intro_idx         = 0
+    scored_this_round = False
+    _choice_sel       = [0]
 
-VERDICTS = {
-    5: "PRODUCTION READY. YOU ARE HIRED.",
-    4: "STRONG. ONE BAD CALL BUT YOU LIVED.",
-    3: "RESPECTABLE. ROOM TO GROW.",
-    2: "ROUGH. YOUR ON-CALL HATES YOU.",
-    1: "PLEASE CALL HONEYCOMB IMMEDIATELY.",
-    0: "PLEASE CALL HONEYCOMB IMMEDIATELY.",
-}
+    # ── scenario data ─────────────────────────────────────────────────────────────
+    SCENARIOS = [
+        {   # 1 — LLM Observability (Intercom / Fin AI)
+            "image": "s1_llm",
+            "intro": [
+                {"text": "LEAD ENGINEER\nCUSTOMER SERVICE PLATFORM\n\nYour team just wired 12 different LLMs into your AI chatbot. It looked great in staging. Now it is 3am and you have had your fourth outage this week."},
+                {"text": "The system is slow and unstable. SLO burn is accelerating. Your on-call rotation is already fried.\n\nYou need to find the root cause fast.\n\nHOW DO YOU INVESTIGATE?"},
+            ],
+            "narrator": ["CHRISTINE YEN", "CEO & CO-FOUNDER"],
+            "choice_a": "HONEYCOMB\nTrace every LLM request",
+            "choice_b": "SPLUNK\nGrep 40k lines of JSON",
+            "win_text":  "NICE WORK.\n\nWith Honeycomb LLM observability you traced every request across all 12 models in minutes.\n\nYou found a nightly cron job quietly starving threads at peak hours. Fixed before customers noticed. SLO: RECOVERED.",
+            "lose_text": "BAD CALL.\n\nYou opened Splunk and started grepping logs at 3am.\n\nTwo hours later you have read 40000 lines of JSON and found nothing. Your customers are tweeting. Your CEO is awake.\n\nCongratulations. The incident is now your personality.",
+        },
+        {   # 2 — Distributed Tracing (Nubank)
+            "image": "s2_microservices",
+            "intro": [
+                {"text": "CTO\nFINTECH COMPANY\n\nYou just completed a 2-year migration. Your on-prem monolith is gone. You now run 350 cloud microservices. It is beautiful. It is also completely opaque."},
+                {"text": "Customer transactions are taking a mysterious path through your new architecture. Support tickets are climbing.\n\nYou need to understand the full customer journey.\n\nWHAT IS YOUR STRATEGY?"},
+            ],
+            "narrator": ["EMILY NAKASHIMA", "SVP, ENGINEERING"],
+            "choice_a": "HONEYCOMB\nFollow any user, 350 svcs",
+            "choice_b": "NEW RELIC\n350 green dashboards",
+            "win_text":  "EXCELLENT.\n\nWith Honeycomb high-cardinality spans you tagged every event with User ID and Trace ID.\n\nYou followed any customer across all 350 services in a single query. Root cause found in 4 minutes. RCA done.",
+            "lose_text": "BOLD CHOICE.\n\nYou now have 350 New Relic dashboards. Each one shows a green checkmark.\n\nMeanwhile customer transactions are silently failing between services. Metrics have no context.\n\nDashboards are fine. Customers are not.",
+        },
+        {   # 3 — Frontend Observability (Fender)
+            "image": "s3_ecommerce",
+            "intro": [
+                {"text": "DIRECTOR OF PLATFORM ENGINEERING\nMUSIC INSTRUMENT BRAND\n\nYour e-commerce site sells guitars. Your learning app teaches people to play them. Both are slow for some users. You just do not know which users or why."},
+                {"text": "Conversion rates are dropping. Someone mentions Core Web Vitals. Your existing RUM tool shows a single average page load time.\n\nAverage is a lie. You need the outliers.\n\nWHAT DO YOU DO?"},
+            ],
+            "narrator": ["GRAHAM SIENER", "SVP, PRODUCT"],
+            "choice_a": "HONEYCOMB\nFind the 8% with bad loads",
+            "choice_b": "KEEP THE RUM TOOL\nAvg load: 2.1s. Looks fine.",
+            "win_text":  "GOOD CALL.\n\nWith Honeycomb frontend observability you tagged traces with User ID and browser context.\n\nYou found a specific Chrome version causing 14-second loads for 8% of users hidden inside your averages. Fixed. Conversions up. Guitars sold.",
+            "lose_text": "MOMENT OF SILENCE.\n\nYour RUM dashboard shows average page load: 2.1 seconds. Looks fine.\n\nSomewhere 8% of your users are watching a spinner and buying from a competitor.\n\nYour aggregate metrics are a beautiful lie and you will never know it.",
+        },
+        {   # 4 — Tool Consolidation (Duolingo)
+            "image": "s4_spaghetti",
+            "intro": [
+                {"text": "STAFF SITE RELIABILITY ENGINEER\nLANGUAGE LEARNING PLATFORM\n\nYou run a 99.99 percent reliability initiative. Your service graph looks like a plate of spaghetti. You have a log tool, an APM, a metrics system, a tracing tool, and a SIEM."},
+                {"text": "When incidents happen engineers spend hours pivoting between 5 platforms trying to stitch together a narrative.\n\nLicensing costs are ballooning. Morale is suffering.\n\nHOW DO YOU FIX THIS?"},
+            ],
+            "narrator": ["JULIE NEUMANN", "CMO"],
+            "choice_a": "HONEYCOMB\nUnify logs, traces, metrics",
+            "choice_b": "ADD A SIXTH TOOL\nCorrelate the other five",
+            "win_text":  "GENIUS.\n\nYou sunsetted 3 tools and moved everything into Honeycomb.\n\nLogs, traces, and metrics unified. Engineers stop pivoting between platforms. Tooling costs down 16 percent. Your team sleeps again.",
+            "lose_text": "A BOLD VISION.\n\nYou bought a sixth tool to correlate the other five.\n\nIt requires its own oncall rotation, has a 40-page setup guide, and costs more than the five tools combined.\n\nThe spaghetti now has a sixth noodle. Bon appetit.",
+        },
+        {   # 5 — High-Cardinality Tracing (Moov)
+            "image": "s5_payments",
+            "intro": [
+                {"text": "CTO\nPAYMENTS PLATFORM\n\nYour platform moves money through your app, 3 payment processors, a card issuer, and a bank. A transaction just failed. A client is on the phone. You have no idea where the money stopped."},
+                {"text": "Your platform processes thousands of transactions a minute. Each touches 6 external providers. Risk and product teams also need visibility.\n\nYou need ONE tool to trace a single dollar start to finish.\n\nWHAT DO YOU CHOOSE?"},
+            ],
+            "narrator": ["MATT NELSON", "CRO"],
+            "choice_a": "HONEYCOMB\nTrace one dollar, 6 hops",
+            "choice_b": "GRAFANA\nAggregate metrics dashboard",
+            "win_text":  "PERFECT.\n\nWith Honeycomb you trace any individual transaction through all 6 hops in seconds.\n\nEngineering, product, and risk teams all query the same data. Failed transaction found in 90 seconds. Client satisfied. You slept fine.",
+            "lose_text": "INTERESTING CHOICE.\n\nYour Grafana dashboard: transactions normal, error rate 0.02 percent.\n\nThat 0.02 percent is your client's wire transfer frozen between providers 3 and 4. You will be on this call for four hours. Dashboard stays green.",
+        },
+    ]
+
+    VERDICTS = {
+        5: "PRODUCTION READY. YOU ARE HIRED.",
+        4: "STRONG. ONE BAD CALL BUT YOU LIVED.",
+        3: "RESPECTABLE. ROOM TO GROW.",
+        2: "ROUGH. YOUR ON-CALL HATES YOU.",
+        1: "PLEASE CALL HONEYCOMB IMMEDIATELY.",
+        0: "PLEASE CALL HONEYCOMB IMMEDIATELY.",
+    }
+
+except Exception as e:
+    _write_top_level_error("BOOT-TIME EXCEPTION", e)
+    raise
+
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
 def any_button():
-    return bool(io.pressed)
+    return badge.pressed(BUTTON_UP) or badge.pressed(BUTTON_DOWN) or badge.pressed(BUTTON_A) or badge.pressed(BUTTON_B) or badge.pressed(BUTTON_C)
 
 def honeycomb_btn():
-    btn = getattr(io, "BUTTON_A", None)
-    return btn is not None and btn in io.pressed
+    return badge.pressed(BUTTON_A)
 
 def competitor_btn():
-    btn = getattr(io, "BUTTON_C", None)
-    return btn is not None and btn in io.pressed
+    return badge.pressed(BUTTON_C)
 
 def blink():
-    return int(io.ticks / 900) % 2
+    return int(badge.ticks / 900) % 2
 
 def draw_text_wrapped(text, x, y, w, h, col):
     """Word-wrap and draw text inside a bounding box. Handles \n as hard breaks."""
-    screen.font = rom_font.yesterday
+    screen.font = large_font
     screen.pen = color.rgb(*col)
     lh = 13
     cy = y
@@ -171,7 +186,7 @@ def draw_text_wrapped(text, x, y, w, h, col):
             test = line + word + " "
             tw, _ = screen.measure_text(test)
             if tw > w and line:
-                screen.text(line.rstrip(), x, cy)
+                screen.text(line.rstrip(), vec2(x, cy))
                 cy += lh
                 line = word + " "
                 if cy + lh > y + h:
@@ -179,7 +194,7 @@ def draw_text_wrapped(text, x, y, w, h, col):
             else:
                 line = test
         if line and cy + lh <= y + h:
-            screen.text(line.rstrip(), x, cy)
+            screen.text(line.rstrip(), vec2(x, cy))
             cy += lh
 
 def prompt_blink(msg, y):
@@ -194,13 +209,13 @@ def prompt_blink(msg, y):
         screen.font = small_font
         screen.pen = color.rgb(255, 176, 0)
         tw, _ = screen.measure_text("PRESS ANY BUTTON")
-        screen.text("PRESS ANY BUTTON", 160 - tw // 2, py + 3)
+        screen.text("PRESS ANY BUTTON", vec2(160 - tw // 2, py + 3))
 
 def center_text_large(text, y, col=(255, 255, 85)):
     screen.font = large_font
     screen.pen = color.rgb(*col)
     tw, _ = screen.measure_text(text)
-    screen.text(text, 160 - tw // 2, y)
+    screen.text(text, vec2(160 - tw // 2, y))
 
 def draw_logo(cx, cy):
     # Full horizontal logo, 192×48 — used on title screen
@@ -239,7 +254,7 @@ def start_typewriter(text):
 
     # Word-wrap using pixel measurement
     MAX_PX = 286
-    screen.font = rom_font.yesterday
+    screen.font = large_font
     lines = []
     for para in text.split("\n"):
         if para == "":
@@ -357,9 +372,9 @@ def _draw_type_box():
     if _narrator[0]:
         screen.font = small_font
         screen.pen = color.rgb(255, 176, 0)
-        screen.text(_narrator[0], 14, by + 6)
+        screen.text(_narrator[0], vec2(14, by + 6))
         screen.pen = color.rgb(2, 152, 236)
-        screen.text(_narrator[1], 14, by + 15)
+        screen.text(_narrator[1], vec2(14, by + 15))
 
 def start_portrait_typewriter(text, name, title):
     _portrait_mode[0] = True
@@ -368,7 +383,7 @@ def start_portrait_typewriter(text, name, title):
     start_typewriter(text)
 
 def _render_type_lines(page_lines, char_limit):
-    screen.font = rom_font.yesterday
+    screen.font = large_font
     screen.pen = color.rgb(220, 240, 255)
     if _portrait_mode[0]:
         by = 170
@@ -387,7 +402,7 @@ def _render_type_lines(page_lines, char_limit):
             break
         if y_pos + 13 > box_bottom:
             break
-        screen.text(ln[:chars_left], 14, y_pos)
+        screen.text(ln[:chars_left], vec2(14, y_pos))
         chars_left -= len(ln)
         y_pos += 13
 
@@ -407,7 +422,7 @@ def update():
             screen.font = small_font
             screen.pen = color.rgb(100, 186, 0)
             tw, _ = screen.measure_text("[ ANY BUTTON TO START ]")
-            screen.text("[ ANY BUTTON TO START ]", 160 - tw // 2, 220)
+            screen.text("[ ANY BUTTON TO START ]", vec2(160 - tw // 2, 220))
         if any_button():
             score        = 0
             scenario_idx = 0
@@ -429,8 +444,7 @@ def update():
             _draw_type_box()
         current_page = _page_texts[_type_page[0]]
 
-        b_btn = getattr(io, "BUTTON_B", None)
-        if b_btn is not None and b_btn in io.pressed and not _type_done[0]:
+        if badge.pressed(BUTTON_B) and not _type_done[0]:
             total_chars = sum(len(l) for l in current_page if l)
             _type_chars[0] = total_chars
             _type_ticks[0] = now
@@ -495,29 +509,25 @@ def update():
             lines = opt.split("\n")[:2]
             if i == _choice_sel[0]:
                 # Highlighted — Honey yellow with cursor arrow
-                screen.font = rom_font.yesterday
+                screen.font = large_font
                 screen.pen = color.rgb(255, 176, 0)
-                screen.text(">", 14, option_y[i])
+                screen.text(">", vec2(14, option_y[i]))
                 for j, line in enumerate(lines):
-                    screen.text(line, 26, option_y[i] + j * 11)
+                    screen.text(line, vec2(26, option_y[i] + j * 11))
             else:
                 # Unselected — dim gray
-                screen.font = rom_font.yesterday
+                screen.font = large_font
                 screen.pen = color.rgb(130, 130, 130)
                 for j, line in enumerate(lines):
-                    screen.text(line, 26, option_y[i] + j * 11)
+                    screen.text(line, vec2(26, option_y[i] + j * 11))
 
         # Input — UP/DOWN to move cursor, B to confirm
-        up_btn = getattr(io, "BUTTON_UP",   None)
-        dn_btn = getattr(io, "BUTTON_DOWN", None)
-        b_btn  = getattr(io, "BUTTON_B",    None)
-
-        if up_btn is not None and up_btn in io.pressed:
+        if badge.pressed(BUTTON_UP):
             _choice_sel[0] = 0
-        elif dn_btn is not None and dn_btn in io.pressed:
+        elif badge.pressed(BUTTON_DOWN):
             _choice_sel[0] = 1
 
-        if b_btn is not None and b_btn in io.pressed:
+        if badge.pressed(BUTTON_B):
             if _choice_sel[0] == 0:
                 scored_this_round = False
                 state = GS.WIN
@@ -543,8 +553,7 @@ def update():
         current_page = _page_texts[_type_page[0]]
         if not _page_clearing[0]:
             _draw_type_box()
-        b_btn = getattr(io, "BUTTON_B", None)
-        if b_btn is not None and b_btn in io.pressed and not _type_done[0]:
+        if badge.pressed(BUTTON_B) and not _type_done[0]:
             total_chars = sum(len(l) for l in current_page if l)
             _type_chars[0] = total_chars
             _type_ticks[0] = now
@@ -617,8 +626,7 @@ def update():
         current_page = _page_texts[_type_page[0]]
         if not _page_clearing[0]:
             _draw_type_box()
-        b_btn = getattr(io, "BUTTON_B", None)
-        if b_btn is not None and b_btn in io.pressed and not _type_done[0]:
+        if badge.pressed(BUTTON_B) and not _type_done[0]:
             total_chars = sum(len(l) for l in current_page if l)
             _type_chars[0] = total_chars
             _type_ticks[0] = now
@@ -742,7 +750,7 @@ def update():
                     screen.font = small_font
                     screen.pen = color.rgb(100, 186, 0)
                     tw, _ = screen.measure_text("[ PLAY AGAIN? ]")
-                    screen.text("[ PLAY AGAIN? ]", 160 - tw // 2, py + 3)
+                    screen.text("[ PLAY AGAIN? ]", vec2(160 - tw // 2, py + 3))
                 if any_button():
                     state        = GS.TITLE
                     score        = 0
@@ -754,4 +762,17 @@ def update():
                     gc.collect()
 
 
-run(update)
+def init():
+    pass
+
+
+def on_exit():
+    pass
+
+
+try:
+    init()
+    run(update)
+except Exception as e:
+    _write_top_level_error("RUN-TIME EXCEPTION", e)
+    raise

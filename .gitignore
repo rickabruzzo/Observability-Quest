@@ -1,3 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+*.swp
+*.swo
+.claude/
 .DS_Store
+Working docs/
 _Old/
 make_icon.py
